@@ -3,5 +3,9 @@ host = "cdn.local"
 origin = "https://httpbin.org"
 
 [[records]]
+host = "cdn.local"
+origin = "https://httpbin.org"
+
+[[records]]
 host = "images.local"
 origin = "https://picsum.photos"
