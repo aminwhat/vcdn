@@ -6,6 +6,7 @@ use axum::{
 };
 use std::net::{IpAddr, SocketAddr};
 
+use crate::cache;
 use crate::{
     proxy::client,
     security::{headers, validator},
@@ -55,16 +56,20 @@ pub async fn proxy(
 
     let key = format!("{}:{}{}", host, path, request.uri().query().unwrap_or(""));
 
-    if let Some(entry) = state.cache.get(&key) {
-        let mut resp = Response::builder().status(entry.status);
+    let cacheable_method = matches!(request.method(), &Method::GET | &Method::HEAD);
 
-        for (k, v) in entry.headers {
-            resp = resp.header(k, v);
+    if cacheable_method {
+        if let Some(entry) = state.cache.get(&key) {
+            let mut resp = Response::builder().status(entry.status);
+
+            for (k, v) in entry.headers {
+                resp = resp.header(k, v);
+            }
+
+            return resp
+                .body(Body::from(entry.body))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
         }
-
-        return resp
-            .body(Body::from(entry.body))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
     }
 
     // resolve DNS
@@ -101,37 +106,51 @@ pub async fn proxy(
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
 
-    // Read everything we need BEFORE consuming the response.
+    // R
     let status = response.status();
 
-    let headers_vec: Vec<(String, String)> = response
-        .headers()
+    let headers = response.headers().clone();
+
+    // Decide TTL BEFORE consuming response
+    let ttl = if cacheable_method && status.is_success() {
+        cache::policy::cache_ttl(&headers)
+    } else {
+        None
+    };
+
+    let headers_vec: Vec<(String, String)> = headers
         .iter()
         .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
         .collect();
 
-    // Consumes the response.
+    // response is consumed here
     let body_bytes = response
         .bytes()
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
 
-    // Store in cache.
-    // Clone headers because we'll also use them to build the response.
-    if status.is_success() {
-        state.cache.set(
-            key,
-            status.as_u16(),
-            headers_vec.clone(),
-            body_bytes.clone(),
-        );
+    let should_cache = cacheable_method && status.is_success();
+
+    if should_cache {
+        if let Some(ttl) = ttl {
+            state.cache.set(
+                key,
+                status.as_u16(),
+                headers_vec.clone(),
+                body_bytes.clone(),
+                ttl,
+            );
+        }
     }
+
     // Build response to client.
     let mut builder = Response::builder().status(status);
 
     for (k, v) in headers_vec {
         builder = builder.header(k, v);
     }
+
+    builder = builder.header("X-Cache", "MISS");
 
     builder
         .body(Body::from(body_bytes))

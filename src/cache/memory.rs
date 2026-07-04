@@ -13,14 +13,12 @@ pub struct CacheEntry {
 #[derive(Clone)]
 pub struct MemoryCache {
     inner: DashMap<String, CacheEntry>,
-    ttl: Duration,
 }
 
 impl MemoryCache {
     pub fn new(ttl_secs: u64) -> Self {
         Self {
             inner: DashMap::new(),
-            ttl: Duration::from_secs(ttl_secs),
         }
     }
 
@@ -36,12 +34,19 @@ impl MemoryCache {
         Some(entry.clone())
     }
 
-    pub fn set(&self, key: String, status: u16, headers: Vec<(String, String)>, body: Bytes) {
+    pub fn set(
+        &self,
+        key: String,
+        status: u16,
+        headers: Vec<(String, String)>,
+        body: Bytes,
+        ttl: Duration,
+    ) {
         let entry = CacheEntry {
             body,
             status,
             headers,
-            expires_at: Instant::now() + self.ttl,
+            expires_at: Instant::now() + ttl,
         };
 
         self.inner.insert(key, entry);
