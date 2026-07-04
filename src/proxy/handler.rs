@@ -5,7 +5,11 @@ use axum::{
 };
 use futures_util::TryStreamExt;
 
-use crate::{proxy::client, security::validator, state::AppState};
+use crate::{
+    proxy::client,
+    security::{headers, validator},
+    state::AppState,
+};
 
 const MAX_BODY_SIZE: usize = 16 * 1024 * 1024; // 16 MB
 
@@ -14,7 +18,7 @@ pub async fn proxy(
     Path(path): Path<String>,
     request: Request<Body>,
 ) -> Result<Response<Body>, StatusCode> {
-    let headers = request.headers();
+    let headers = headers::sanitize_request_headers(request.headers());
 
     let host = headers
         .get("host")
@@ -54,7 +58,9 @@ pub async fn proxy(
     let mut builder = Response::builder().status(status);
 
     // Copy response headers (will also be sanitized later).
-    for (name, value) in response.headers() {
+    let cleaned_headers = headers::sanitize_response_headers(response.headers());
+
+    for (name, value) in cleaned_headers.iter() {
         builder = builder.header(name, value);
     }
 
