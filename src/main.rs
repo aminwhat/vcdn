@@ -21,10 +21,11 @@ use state::AppState;
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter("info").init();
-
     let config = Config::load("config/config.toml")?;
 
-    let state = AppState::new(config.clone());
+    let dns = dns::manager::DnsManager::load("config/dns.toml")?;
+
+    let state = AppState::new(config.clone(), dns);
 
     let app = create_app(state);
 
