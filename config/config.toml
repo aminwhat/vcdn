@@ -1,0 +1,15 @@
+port = 8080
+
+cache_dir = "./cache"
+
+request_timeout = 30
+
+origin_timeout = 15
+
+rate_limit = 100
+
+api_key = "change-me"
+
+blocked_ips = []
+
+blocked_agents = []
