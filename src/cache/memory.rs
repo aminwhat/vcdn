@@ -1,6 +1,9 @@
 use bytes::Bytes;
 use dashmap::DashMap;
-use std::time::{Duration, Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 #[derive(Clone)]
 pub struct CacheEntry {
@@ -12,13 +15,13 @@ pub struct CacheEntry {
 
 #[derive(Clone)]
 pub struct MemoryCache {
-    inner: DashMap<String, CacheEntry>,
+    inner: Arc<DashMap<String, CacheEntry>>,
 }
 
 impl MemoryCache {
     pub fn new() -> Self {
         Self {
-            inner: DashMap::new(),
+            inner: Arc::new(DashMap::new()),
         }
     }
 
@@ -50,5 +53,15 @@ impl MemoryCache {
         };
 
         self.inner.insert(key, entry);
+    }
+
+    pub fn cleanup(&self) -> usize {
+        let before = self.inner.len();
+
+        let now = Instant::now();
+
+        self.inner.retain(|_, entry| entry.expires_at > now);
+
+        before - self.inner.len()
     }
 }

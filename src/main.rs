@@ -26,6 +26,18 @@ async fn main() -> Result<()> {
     let dns = dns::manager::DnsManager::load("config/dns.toml")?;
 
     let state = AppState::new(config.clone(), dns);
+    let cache = state.cache.clone();
+
+    tokio::spawn(async move {
+        let interval = std::time::Duration::from_secs(60);
+
+        loop {
+            tokio::time::sleep(interval).await;
+            let removed = cache.cleanup();
+
+            tracing::debug!(removed, "cache cleanup");
+        }
+    });
 
     let app = create_app(state);
 

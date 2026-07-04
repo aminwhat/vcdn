@@ -45,4 +45,8 @@ impl CacheManager {
         self.memory
             .set(key, status.as_u16(), header_vec, body, policy.ttl);
     }
+
+    pub fn cleanup(&self) -> usize {
+        self.memory.cleanup()
+    }
 }
