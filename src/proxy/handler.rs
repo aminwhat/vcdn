@@ -5,19 +5,25 @@ use axum::{
 };
 use futures_util::TryStreamExt;
 
-use crate::{proxy::client, state::AppState};
+use crate::{proxy::client, security::validator, state::AppState};
+
+const MAX_BODY_SIZE: usize = 16 * 1024 * 1024; // 16 MB
 
 pub async fn proxy(
     State(state): State<AppState>,
     Path(path): Path<String>,
     request: Request<Body>,
 ) -> Result<Response<Body>, StatusCode> {
-    let host = request
-        .headers()
+    let headers = request.headers();
+
+    let host = headers
         .get("host")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.split(':').next())
         .ok_or(StatusCode::BAD_REQUEST)?;
+
+    // Validate the incoming request before doing any work.
+    validator::validate(request.method(), host, request.uri())?;
 
     let record = state.dns.resolve(host).ok_or(StatusCode::NOT_FOUND)?;
 
@@ -31,11 +37,13 @@ pub async fn proxy(
 
     let method: Method = request.method().clone();
 
-    let headers: HeaderMap = request.headers().clone();
+    // Clone headers for forwarding (will be sanitized in the next phase).
+    let headers: HeaderMap = headers.clone();
 
-    let body = to_bytes(request.into_body(), usize::MAX)
+    // Read the request body with a maximum allowed size.
+    let body = to_bytes(request.into_body(), MAX_BODY_SIZE)
         .await
-        .map_err(|_| StatusCode::BAD_REQUEST)?;
+        .map_err(|_| StatusCode::PAYLOAD_TOO_LARGE)?;
 
     let response = client::fetch(&state.client, method, url, headers, body.into())
         .await
@@ -45,6 +53,7 @@ pub async fn proxy(
 
     let mut builder = Response::builder().status(status);
 
+    // Copy response headers (will also be sanitized later).
     for (name, value) in response.headers() {
         builder = builder.header(name, value);
     }
@@ -53,5 +62,7 @@ pub async fn proxy(
 
     let body = Body::from_stream(stream.map_err(std::io::Error::other));
 
-    Ok(builder.body(body).unwrap())
+    builder
+        .body(body)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
