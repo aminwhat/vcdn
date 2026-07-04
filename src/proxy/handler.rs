@@ -38,6 +38,12 @@ pub async fn proxy(
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
 
+    let _permit = state
+        .connection_limit
+        .acquire()
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+
     let record = state.dns.resolve(host).ok_or(StatusCode::NOT_FOUND)?;
 
     let query = request

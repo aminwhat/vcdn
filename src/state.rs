@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Client;
+use tokio::sync::Semaphore;
 
 use crate::{config::Config, dns::manager::DnsManager, security::rate_limit::RateLimiter};
 
@@ -11,6 +12,7 @@ pub struct AppState {
     pub dns: Arc<DnsManager>,
     pub client: Client,
     pub rate_limiter: RateLimiter,
+    pub connection_limit: Arc<Semaphore>,
 }
 
 impl AppState {
@@ -23,12 +25,14 @@ impl AppState {
             .expect("failed to build client");
 
         let rate_limiter = RateLimiter::new(100, 20); // burst=100, refill=20/sec
+        let connection_limit = Arc::new(Semaphore::new(10_000)); // max concurrent requests
 
         Self {
             config: Arc::new(config),
             dns: Arc::new(dns),
             client,
             rate_limiter,
+            connection_limit,
         }
     }
 }
