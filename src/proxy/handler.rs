@@ -53,6 +53,20 @@ pub async fn proxy(
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
 
+    let key = format!("{}:{}{}", host, path, request.uri().query().unwrap_or(""));
+
+    if let Some(entry) = state.cache.get(&key) {
+        let mut resp = Response::builder().status(entry.status);
+
+        for (k, v) in entry.headers {
+            resp = resp.header(k, v);
+        }
+
+        return resp
+            .body(Body::from(entry.body))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
     // resolve DNS
     let record = state.dns.resolve(host).ok_or(StatusCode::NOT_FOUND)?;
 
@@ -87,22 +101,39 @@ pub async fn proxy(
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
 
+    // Read everything we need BEFORE consuming the response.
     let status = response.status();
 
+    let headers_vec: Vec<(String, String)> = response
+        .headers()
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
+        .collect();
+
+    // Consumes the response.
+    let body_bytes = response
+        .bytes()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+
+    // Store in cache.
+    // Clone headers because we'll also use them to build the response.
+    if status.is_success() {
+        state.cache.set(
+            key,
+            status.as_u16(),
+            headers_vec.clone(),
+            body_bytes.clone(),
+        );
+    }
+    // Build response to client.
     let mut builder = Response::builder().status(status);
 
-    // sanitize response headers
-    let cleaned_headers = headers::sanitize_response_headers(response.headers());
-
-    for (name, value) in cleaned_headers.iter() {
-        builder = builder.header(name, value);
+    for (k, v) in headers_vec {
+        builder = builder.header(k, v);
     }
 
-    let stream = response.bytes_stream();
-
-    let body = Body::from_stream(stream.map_err(std::io::Error::other));
-
     builder
-        .body(body)
+        .body(Body::from(body_bytes))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }

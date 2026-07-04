@@ -1,6 +1,6 @@
 use dashmap::DashMap;
 use std::net::IpAddr;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 #[derive(Clone)]
 pub struct RateLimiter {
