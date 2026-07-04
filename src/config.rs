@@ -20,6 +20,8 @@ pub struct Config {
     pub blocked_ips: Vec<String>,
 
     pub blocked_agents: Vec<String>,
+
+    pub max_body_size: usize,
 }
 
 impl Config {

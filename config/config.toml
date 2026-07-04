@@ -13,3 +13,5 @@ api_key = "change-me"
 blocked_ips = []
 
 blocked_agents = []
+
+max_body_size = 16777216
