@@ -5,7 +5,9 @@ use reqwest::Client;
 use tokio::sync::Semaphore;
 
 use crate::{
-    cache::memory::MemoryCache, config::Config, dns::manager::DnsManager,
+    cache::{manager::CacheManager, memory::MemoryCache},
+    config::Config,
+    dns::manager::DnsManager,
     security::rate_limit::RateLimiter,
 };
 
@@ -16,7 +18,7 @@ pub struct AppState {
     pub client: Client,
     pub rate_limiter: RateLimiter,
     pub connection_limit: Arc<Semaphore>,
-    pub cache: MemoryCache,
+    pub cache: CacheManager,
 }
 
 impl AppState {
@@ -30,7 +32,7 @@ impl AppState {
 
         let rate_limiter = RateLimiter::new(100, 20); // burst=100, refill=20/sec
         let connection_limit = Arc::new(Semaphore::new(10_000)); // max concurrent requests
-        let cache = MemoryCache::new(60); // 60 seconds TTL
+        let cache = CacheManager::new();
 
         Self {
             config: Arc::new(config),

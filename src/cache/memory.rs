@@ -16,7 +16,7 @@ pub struct MemoryCache {
 }
 
 impl MemoryCache {
-    pub fn new(ttl_secs: u64) -> Self {
+    pub fn new() -> Self {
         Self {
             inner: DashMap::new(),
         }
