@@ -1,0 +1,4 @@
+[package]
+name = "vcdn-models"
+version.workspace = true
+edition.workspace = true

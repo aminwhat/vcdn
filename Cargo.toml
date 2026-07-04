@@ -7,12 +7,12 @@ members = [
     "apps/edge",
     "apps/analytics",
 
-    "crates/common",
-    "crates/config",
-    "crates/errors",
-    "crates/events",
-    "crates/models",
-    "crates/telemetry",
+    "crates/vcdn-common",
+    "crates/vcdn-config",
+    "crates/vcdn-errors",
+    "crates/vcdn-events",
+    "crates/vcdn-models",
+    "crates/vcdn-telemetry",
 ]
 
 [workspace.package]

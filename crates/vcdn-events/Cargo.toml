@@ -1,0 +1,4 @@
+[package]
+name = "vcdn-events"
+version.workspace = true
+edition.workspace = true
