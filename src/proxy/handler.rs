@@ -10,11 +10,15 @@ use crate::{
     security::{headers, validator},
     state::AppState,
 };
+use axum::extract::ConnectInfo;
+use std::net::IpAddr;
+use std::net::SocketAddr;
 
 const MAX_BODY_SIZE: usize = 16 * 1024 * 1024; // 16 MB
 
 pub async fn proxy(
     State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Path(path): Path<String>,
     request: Request<Body>,
 ) -> Result<Response<Body>, StatusCode> {
@@ -28,6 +32,11 @@ pub async fn proxy(
 
     // Validate the incoming request before doing any work.
     validator::validate(request.method(), host, request.uri())?;
+
+    let ip: IpAddr = addr.ip();
+    if !state.rate_limiter.allow(ip) {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
 
     let record = state.dns.resolve(host).ok_or(StatusCode::NOT_FOUND)?;
 
