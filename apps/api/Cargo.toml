@@ -6,3 +6,9 @@ license.workspace = true
 
 [dependencies]
 vcdn-config = { path = "../../crates/vcdn-config" }
+vcdn-telemetry = { path = "../../crates/vcdn-telemetry" }
+axum.workspace = true
+tokio.workspace = true
+serde.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
