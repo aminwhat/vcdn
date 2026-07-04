@@ -1,3 +1,7 @@
+use vcdn_config::Config;
+
 fn main() {
-    println!("Hello, world!");
+    let cfg = Config::load().unwrap();
+
+    println!("{:#?}", cfg);
 }
