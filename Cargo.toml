@@ -24,6 +24,7 @@ tower-http = { version = "0.6", features = ["trace"] }
 reqwest = { version = "0.12", default-features = false, features = [
     "rustls-tls",
     "http2",
+    "stream",
 ] }
 
 # Serialization
@@ -52,3 +53,6 @@ thiserror = "2"
 uuid = { version = "1", features = ["v4"] }
 sha2 = "0.10"
 hex = "0.4"
+
+http-body-util = "0.1"
+futures-util = "0.3.32"

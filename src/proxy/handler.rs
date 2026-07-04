@@ -3,6 +3,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, Method, Request, Response, StatusCode},
 };
+use futures_util::TryStreamExt;
 
 use crate::{proxy::client, state::AppState};
 
@@ -36,15 +37,21 @@ pub async fn proxy(
         .await
         .map_err(|_| StatusCode::BAD_REQUEST)?;
 
-    let origin = client::fetch(&state.client, method, url, headers, body)
+    let response = client::fetch(&state.client, method, url, headers, body.into())
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
 
-    let mut builder = Response::builder().status(origin.status);
+    let status = response.status();
 
-    for (name, value) in &origin.headers {
+    let mut builder = Response::builder().status(status);
+
+    for (name, value) in response.headers() {
         builder = builder.header(name, value);
     }
 
-    Ok(builder.body(Body::from(origin.body)).unwrap())
+    let stream = response.bytes_stream();
+
+    let body = Body::from_stream(stream.map_err(std::io::Error::other));
+
+    Ok(builder.body(body).unwrap())
 }
