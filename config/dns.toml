@@ -1,11 +1,9 @@
 [[records]]
 host = "cdn.local"
 origin = "https://httpbin.org"
-
-[[records]]
-host = "cdn.local"
-origin = "https://httpbin.org"
+enabled = true
 
 [[records]]
 host = "images.local"
 origin = "https://picsum.photos"
+enabled = false

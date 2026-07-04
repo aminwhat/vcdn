@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 pub struct DnsRecord {
     pub host: String,
     pub origin: String,
+    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,7 +36,9 @@ impl DnsManager {
     }
 
     pub fn resolve(&self, host: &str) -> Option<&DnsRecord> {
-        self.records.get(host)
+        let record = self.records.get(host)?;
+
+        if record.enabled { Some(record) } else { None }
     }
 
     pub fn all(&self) -> Vec<DnsRecord> {
